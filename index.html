@@ -312,10 +312,17 @@ body.no-glass .rail,body.no-glass .side,body.no-glass .top{backdrop-filter:none;
 .chatinput{display:flex;gap:6px;padding:8px;border-top:1px solid rgba(255,255,255,.08)}
 .chatinput input{flex:1;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:9px 12px;color:var(--tx);font:inherit;outline:0;min-width:0}
 .chatinput .cb{width:40px;height:40px;flex:none}
-.ytbar{position:relative;margin:0 auto 8px;width:min(520px,calc(100% - 24px));padding:8px 12px;border-radius:14px;display:flex;align-items:center;gap:10px;background:rgba(255,80,80,.15);border:1px solid rgba(255,80,80,.3);font-size:12.5px;font-weight:600;z-index:4}
-.ytbar span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ytbar .ib{width:32px;height:32px}
-#ytFrame{position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;bottom:0;left:0}
+.ytbar{position:relative;margin:0 auto 8px;width:min(520px,calc(100% - 24px));padding:10px 12px;border-radius:16px;display:flex;flex-direction:column;gap:8px;background:rgba(20,12,12,.75);border:1px solid rgba(255,80,80,.28);font-size:12.5px;font-weight:600;z-index:4;backdrop-filter:blur(16px)}
+.ytbar.hidden{display:none}
+.yt-top{display:flex;align-items:center;gap:8px}
+.yt-top span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+.yt-ctrls{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.yt-ctrls button{padding:6px 10px;border-radius:10px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);font-size:11.5px;font-weight:700;color:var(--tx)}
+.yt-ctrls button:hover{background:rgba(255,255,255,.14)}
+.yt-ctrls button.on{background:rgba(233,201,143,.25);border-color:rgba(233,201,143,.4)}
+.yt-embed{width:100%;aspect-ratio:16/9;border:0;border-radius:12px;background:#000;display:none}
+.yt-embed.show{display:block}
+.ytbar .ib{width:32px;height:32px;flex:none}
 .tip{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:70;max-width:min(420px,92vw);padding:14px 16px;border-radius:16px;background:linear-gradient(145deg,rgba(255,255,255,.18),rgba(255,255,255,.06)),rgba(18,20,30,.9);backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.2);box-shadow:0 16px 48px -12px rgba(0,0,0,.55);display:none}
 .tip.show{display:block;animation:rise .45s cubic-bezier(.2,.8,.2,1)}
 .tip b{display:block;font-size:14px;margin-bottom:4px}
@@ -373,6 +380,7 @@ body.no-glass .rail,body.no-glass .side,body.no-glass .top{backdrop-filter:none;
   <symbol id="wave" viewBox="0 0 24 24"><path d="M2 9c2-4 4-4 6 0s4 4 6 0 4-4 6 0M2 16c2-4 4-4 6 0s4 4 6 0 4-4 6 0"/></symbol>
   <symbol id="cc" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 11h3M7 15h6M14 11h3"/></symbol>
   <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></symbol>
 </svg>
 
 <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -401,7 +409,7 @@ body.no-glass .rail,body.no-glass .side,body.no-glass .top{backdrop-filter:none;
           <div class="t"><b>Kamu</b><span id="meSt">Mikrofon belum aktif</span></div>
           <button class="ib" data-mic id="mMic" aria-label="Mikrofon"><svg class="i"><use href="#mic"/></svg></button>
           <button class="ib" data-deaf id="mHead" aria-label="Headphone"><svg class="i"><use href="#head"/></svg></button>
-          <button class="ib" data-login aria-label="Akun"><svg class="i"><use href="#head"/></svg></button>
+          <button class="ib" data-login aria-label="Akun"><svg class="i"><use href="#user"/></svg></button>
           <button class="ib" data-settings aria-label="Pengaturan"><svg class="i"><use href="#gear"/></svg></button>
         </div>
       </div>
@@ -786,7 +794,7 @@ function openProfile(k,from){
       <div class="sec"><h4>Kedekatan</h4><div class="bond"><b>${b.name}</b><span>${fmt(b.s)} ngobrol</span></div><div class="bar"><i style="width:${b.pct}%"></i></div><small>${b.next?fmt(b.left)+' lagi menuju '+b.next:'Level tertinggi tercapai'}</small></div>
       <div class="sec"><h4>Tentang</h4><p>${c.bio}</p></div>
       <div class="sec"><h4>Detail</h4><dl class="kv"><dt>Anime</dt><dd>${c.anime}</dd><dt>Usia</dt><dd>${c.age}</dd><dt>Peran</dt><dd>${c.role}</dd><dt>Gaya suara</dt><dd>${c.voice}</dd><dt>Topik</dt><dd>${c.topics}</dd><dt>Ruangan</dt><dd>${r.name}</dd></dl></div>
-      <div class="act two"><button class="btn ghost" data-photo="${k}">${ic('image')}Ganti foto</button>${photos[k]?`<button class="btn ghost" data-resetphoto="${k}">Reset</button>`:''}</div>
+      <div class="act two">${isAdmin()?`<button class="btn ghost" data-photo="${k}">${ic('image')}Ganti foto</button>${photos[k]?`<button class="btn ghost" data-resetphoto="${k}">Reset</button>`:''}`:`<span style="font-size:12px;color:var(--tx3)">Foto karakter hanya diubah admin</span>`}</div>
       <div class="act"><button class="btn ghost" data-close>Tutup</button><button class="btn" data-join="${r.id}">${ic('speaker')}Join</button></div>
     </div></div>`;
   ov.classList.add('show'); ov.querySelector('.act:last-child .btn:last-child').focus();
@@ -835,7 +843,7 @@ function loop(){
     lv += (target-lv)*.35;
     const y=$('#youTile'); if(y) y.style.setProperty('--lv',lv.toFixed(3));
     const ch=$('#charTile'); if(ch) ch.classList.toggle('listen',lv>.18);
-    const cs=$('#cst'); if(cs) cs.textContent = lv>.18?'Mendengarkan...':'Siap ngobrol';
+    const cs=$('#cst'); if(cs && !voiceBusy) cs.textContent = lv>.18?'...':'';
     raf=requestAnimationFrame(tick);
   }; tick();
 }
@@ -910,11 +918,24 @@ function enterRoom(r){
     <div class="chatbox" id="chatbox">
       <div class="chatlog" id="chatlog"></div>
       <div class="chatinput">
-        <input id="chatIn" type="text" placeholder="Ketik pesan atau /play link YouTube..." maxlength="400" autocomplete="off">
+        <input id="chatIn" type="text" placeholder="Ketik pesan..." maxlength="400" autocomplete="off">
         <button class="cb" data-chatsend aria-label="Kirim">${ic('plus')}</button>
       </div>
     </div>
-    <div class="ytbar hidden" id="ytbar"><span id="ytTitle">YouTube</span><button class="ib" data-ytstop aria-label="Stop">${ic('x')}</button></div>
+    <div class="ytbar hidden" id="ytbar">
+      <div class="yt-top"><span id="ytTitle">YouTube</span><button class="ib" data-ytstop aria-label="Stop">${ic('x')}</button></div>
+      <iframe class="yt-embed" id="ytEmbed" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+      <div class="yt-ctrls">
+        <button data-ytact="play">▶</button>
+        <button data-ytact="pause">❚❚</button>
+        <button data-ytact="rate" data-rate="1">1×</button>
+        <button data-ytact="rate" data-rate="1.25">1.25×</button>
+        <button data-ytact="rate" data-rate="1.5">1.5×</button>
+        <button data-ytact="next">Next</button>
+        <button data-ytact="hide">Video</button>
+        <button data-ytact="stop">Stop</button>
+      </div>
+    </div>
     <div class="pop hidden" id="ambPop"><b>Suasana ruangan</b>
       <div class="seg"><button data-ambset="off">Mati</button><button data-ambset="rain">Hujan</button><button data-ambset="wind">Angin</button><button data-ambset="night">Malam</button></div>
       <input type="range" id="ambVol" min="0" max="100" value="${Math.round(amb.vol*100)}" aria-label="Volume suasana"></div>
@@ -948,7 +969,18 @@ function enterRoom(r){
   // auto dengar setelah mic siap
   setTimeout(()=>{ if(current&&!micOff) startListen(false); }, 500);
   setTimeout(()=>{
-    const greet=`Halo! Aku ${c.name}. Bicara saja atau ketik pesan — aku jawab lewat suara.`;
+    const greets={
+      mahiru:`Oh, datang juga. Mau bantu masak, atau cuma mampir?`,
+      alya:`...Apa? Jangan ganggu kalau cuma iseng.`,
+      marin:`Yaaay! Akhirnya ada yang mampir ke studio~`,
+      kaguya:`Hm. Kau datang. Ada keperluan?`,
+      chizuru:`Selamat datang. Ada yang bisa dibantu?`,
+      taiga:`Hah? Mau apa kau di sini?`,
+      rin:`Datang saja tanpa janji... yah, terserah.`,
+      frieren:`Oh. Ada orang. Sudah lama sejak terakhir ada yang lewat.`,
+      zerotwo:`Darling~? Atau... siapa kau?`
+    };
+    const greet=greets[k]||`...Ya?`;
     addChat(c.name,greet,'char');
     speak(greet,k);
   },900);
@@ -1042,29 +1074,69 @@ function showOnboarding(){
   tip.innerHTML=`<b>Selamat datang di Lounge Suara</b><p>Pilih karakter, tekan Join, ngobrol lewat chat atau suara. Atur tampilan di ikon gear bawah. Data tersimpan di perangkatmu.</p><div class="act"><button class="btn" data-onboardok>Mengerti</button></div>`;
   document.body.appendChild(tip);
 }
-let ytId=null;
+let ytId=null, ytQueue=[], ytRate=1, ytHidden=false;
+function ytCmd(func, args){
+  const emb=$('#ytEmbed');
+  if(!emb||!emb.contentWindow) return;
+  try{ emb.contentWindow.postMessage(JSON.stringify({event:'command', func, args:args||[]}), '*'); }catch(e){}
+}
 function stopYt(){
-  const f=$('#ytFrame'); if(f) f.remove();
-  ytId=null;
+  ytCmd('stopVideo');
+  const emb=$('#ytEmbed'); if(emb){ emb.src=''; emb.classList.remove('show'); }
+  ytId=null; ytHidden=false;
   const b=$('#ytbar'); if(b) b.classList.add('hidden');
+}
+function loadYt(id, title){
+  ytId=id; ytHidden=false;
+  const b=$('#ytbar'); if(!b) return;
+  b.classList.remove('hidden');
+  $('#ytTitle').textContent=title||('YouTube · '+id);
+  const emb=$('#ytEmbed');
+  if(emb){
+    emb.classList.add('show');
+    emb.src=`https://www.youtube.com/embed/${id}?autoplay=1&enablejsapi=1&controls=1&rel=0&modestbranding=1&playsinline=1&origin=${encodeURIComponent(location.origin)}`;
+  }
+  document.querySelectorAll('[data-ytact="rate"]').forEach(btn=>{
+    btn.classList.toggle('on', String(btn.dataset.rate)===String(ytRate));
+  });
 }
 function playYt(url){
   const m=String(url).match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/)|youtube\.com\/.*[?&]v=)([A-Za-z0-9_-]{11})/);
-  if(!m){ toast('Link YouTube tidak valid. Contoh: /play https://youtu.be/dQw4w9WgXcQ'); return; }
-  stopYt();
-  ytId=m[1];
-  const b=$('#ytbar'); if(b){ b.classList.remove('hidden'); $('#ytTitle').textContent='▶ YouTube · '+ytId; }
-  // Embed sering diblokir di file:// / content:// — buka tab baru + coba embed
-  const isSecure = location.protocol==='https:' || location.hostname==='localhost' || location.hostname==='127.0.0.1';
-  if(isSecure){
-    const f=document.createElement('iframe');
-    f.id='ytFrame'; f.allow='autoplay; encrypted-media'; f.src=`https://www.youtube.com/embed/${ytId}?autoplay=1&controls=1`;
-    document.body.appendChild(f);
-    toast('Memutar YouTube');
-  } else {
-    window.open(`https://www.youtube.com/watch?v=${ytId}`,'_blank','noopener');
-    toast('YouTube dibuka di tab baru (embed diblokir di mode lokal)');
+  if(!m){ toast('Link YouTube tidak valid'); return; }
+  const id=m[1];
+  // queue: /play menambah antrean jika sudah ada lagu
+  if(ytId && ytId!==id){
+    ytQueue.push(id);
+    toast('Ditambah ke antrean ('+ytQueue.length+')');
+    return;
   }
+  loadYt(id);
+}
+function ytNext(){
+  if(!ytQueue.length){ toast('Antrean kosong'); return; }
+  const id=ytQueue.shift();
+  loadYt(id, 'Berikutnya · '+id);
+}
+function ytAction(act, rate){
+  if(act==='play') ytCmd('playVideo');
+  else if(act==='pause') ytCmd('pauseVideo');
+  else if(act==='back') ytCmd('seekRelative', [-10]);
+  else if(act==='fwd') ytCmd('seekRelative', [10]);
+  else if(act==='rate'){
+    ytRate=parseFloat(rate)||1;
+    ytCmd('setPlaybackRate', [ytRate]);
+    document.querySelectorAll('[data-ytact="rate"]').forEach(btn=>{
+      btn.classList.toggle('on', String(btn.dataset.rate)===String(ytRate));
+    });
+  }
+  else if(act==='hide'){
+    const emb=$('#ytEmbed');
+    if(!emb) return;
+    ytHidden=!ytHidden;
+    emb.classList.toggle('show', !ytHidden);
+  }
+  else if(act==='next') ytNext();
+  else if(act==='stop') stopYt();
 }
 function speak(text,k){
   if(!settings.tts || !window.speechSynthesis){
@@ -1077,13 +1149,13 @@ function speak(text,k){
     const u=new SpeechSynthesisUtterance(text);
     u.lang='id-ID'; u.rate=Math.max(.75, Math.min(1.25, settings.ttsRate||1)); u.pitch=1.05;
     const tile=$('#charTile'); if(tile) tile.classList.add('speaking');
-    const cs=$('#cst'); if(cs) cs.textContent='Sedang bicara...';
+    const cs=$('#cst'); if(cs) cs.textContent='';
     voiceBusy=true;
     try{ if(rec) rec.stop(); }catch(e){}
     u.onend=u.onerror=()=>{
       if(tile) tile.classList.remove('speaking');
       voiceBusy=false;
-      if(cs) cs.textContent='Siap ngobrol';
+      if(cs) cs.textContent='';
       if(autoListen&&current&&!micOff&&!deaf) setTimeout(()=>startListen(false),350);
     };
     speechSynthesis.speak(u);
@@ -1108,33 +1180,182 @@ function addChat(who,text,type,skipSave){
 function charReply(userText){
   const k=current&&rooms.find(r=>r.id===current)?.members[0];
   if(!k) return;
-  const c=chars[k], low=(userText||'').toLowerCase();
-  const topic=c.topics.split(',')[0].trim();
+  const c=chars[k], t=(userText||'').trim(), low=t.toLowerCase();
+  if(!t) return;
+
+  // tone wrappers per character
+  const tone={
+    mahiru: s=>s,
+    alya: s=>s,
+    marin: s=>s.replace(/\.$/,'~'),
+    kaguya: s=>s,
+    chizuru: s=>s,
+    taiga: s=>s,
+    rin: s=>s,
+    frieren: s=>s,
+    zerotwo: s=>s
+  };
+  const wrap=tone[k]||(s=>s);
+  const pick=a=>a[Math.random()*a.length|0];
+
+  // pull a short phrase from user message to respond to (content-aware)
+  const stop=new Set(['yang','dan','atau','dengan','untuk','dari','ini','itu','ada','aku','saya','kamu','dia','kah','lah','pun','nya','the','a','is','are','to','of','in','on','my','your','me','you']);
+  const words=low.replace(/[^\w\s\u00C0-\u024f]/gi,' ').split(/\s+/).filter(w=>w.length>2&&!stop.has(w));
+  const key=words.slice(0,4).join(' ');
+  const clip=t.length>60?t.slice(0,57)+'…':t;
+
   let reply;
-  if(/halo|hai|hi|hello|pagi|siang|malam/.test(low)) reply=`Halo! Aku ${c.name}. Senang bisa ngobrol sama kamu.`;
-  else if(/siapa|nama/.test(low)) reply=`Aku ${c.name}. ${c.role}. Dari ${c.anime}.`;
-  else if(/masak|makan|resep/.test(low) && /mahiru|masak/i.test(c.topics+c.name)) reply=`Masak? Boleh banget. Aku lagi ada ide menu sederhana yang enak.`;
-  else if(/russia|rosia|bahasa/.test(low) && /alya/i.test(k)) reply=`...Ничего. Maksudku, tidak ada. Jangan terlalu dekat.`;
-  else if(/cosplay|anime|game/.test(low) && /marin/i.test(k)) reply=`Iyaaa! Ayo bahas cosplay atau anime favoritmu. Aku antusias banget!`;
-  else if(/suka|cinta|pacar/.test(low)) reply=`Eh... itu pertanyaan yang... hmm. Kenapa tanya begitu?`;
-  else if(/capek|lelah|stress/.test(low)) reply=`Istirahat dulu ya. Aku di sini kalau kamu butuh temani.`;
-  else if(/bye|dadah|keluar|pulang/.test(low)) reply=`Oke, sampai jumpa. Jangan lupa mampir lagi.`;
-  else if(/help|bantuan|perintah|\//.test(low)) reply=`Kamu bisa chat biasa, atau /play link YouTube, /stop, /clear untuk bersihkan chat.`;
-  else {
-    const pool=[
-      `Hmm, soal itu... menurutku menarik. Cerita lagi dong.`,
-      `Aku dengerin. ${c.voice.includes('Tenang')||c.voice.includes('Datar')?'Pelan-pelan aja.':'Lanjut aja!'}`,
-      `Boleh juga kita ngobrol tentang ${topic}.`,
-      `Hehe, ${c.name} catat di hati ya.`,
-      `Oke. Aku ${c.tags[0].toLowerCase()}, jadi maaf kalau jawabannya ${c.tags[1]?c.tags[1].toLowerCase():'apa adanya'}.`,
-      `Iya, aku paham. Ada yang lain yang mau kamu ceritain?`
-    ];
-    reply=pool[Math.random()*pool.length|0];
+
+  // greetings
+  if(/^(halo|hai|hi|hello|hei|pagi|siang|malam|yo|assalam)/.test(low)){
+    const g={
+      mahiru:['Selamat datang. Sudah makan?','Oh, hai. Mau teh?'],
+      alya:['...Hai.','Apa?'],
+      marin:['Hii~!','Yo! Semangat~'],
+      kaguya:['Hm. Halo.','Kau datang.'],
+      chizuru:['Halo. Silakan.','Selamat datang.'],
+      taiga:['Hah?','Apa?'],
+      rin:['Ya?','Ada perlu?'],
+      frieren:['Oh. Halo.','Hmm. Hai.'],
+      zerotwo:['Hee~ halo.','Hai, stranger~']
+    };
+    reply=pick(g[k]||['Halo.']);
   }
+  // identity
+  else if(/siapa (nama )?kamu|nama kamu|kamu siapa|who are you/.test(low)){
+    reply=pick([
+      `${c.name}. ${c.role}.`,
+      `Aku ${c.name}.`
+    ]);
+  }
+  // emotion support
+  else if(/capek|lelah|stress|pusing|sedih|galau|bad mood/.test(low)){
+    const e={
+      mahiru:`Istirahat dulu. Soal "${key||'itu'}", nanti kita urus pelan-pelan.`,
+      alya:`Kalau ${key||'itu'} bikin capek, tidur saja. Jangan mengeluh terus.`,
+      marin:`Waa, berat ya. Cerita aja soal ${key||'masalahnya'}~ aku dengerin!`,
+      kaguya:`Kelelahan merusak penilaian. Istirahat. Baru bahas ${key||'itu'} lagi.`,
+      chizuru:`Wajar merasa begitu. Atur napas dulu, lalu kita lihat ${key||'masalahnya'}.`,
+      taiga:`Hmph. Capek? Bilang saja dari tadi. ...Soal ${key||'itu'}, jangan dipikir sendiri.`,
+      rin:`Jangan ceroboh saat lelah. ${key?`Urusan "${key}" bisa menunggu.`:'Istirahat dulu.'}`,
+      frieren:`Manusia mudah lelah... istirahatlah. ${key?`Tentang ${key}, kita punya waktu.`:'Tidak perlu terburu-buru.'}`,
+      zerotwo:`Capek? Sini. Atau cerita aja ${key||'apa yang ganggu'}~`
+    };
+    reply=e[k]||`Istirahat dulu ya.`;
+  }
+  // affection
+  else if(/suka|cinta|sayang|pacar|gebetan|rindu/.test(low)){
+    const e={
+      mahiru:`...Jangan tiba-tiba bilang "${clip}" sambil aku di dapur.`,
+      alya:`Ты... maksudnya apa, "${clip}"? Lupakan.`,
+      marin:`Eeeh?! "${clip}" — serius?! Jantungku...`,
+      kaguya:`"${clip}"? Medan yang berbahaya. Jangan main-main.`,
+      chizuru:`Itu di luar... yah. "${clip}" agak personal.`,
+      taiga:`BAKA! Jangan bilang "${clip}" begitu saja!`,
+      rin:`Sentimentil. "${clip}" bukan prioritas sekarang.`,
+      frieren:`"${clip}"... perasaan manusia memang rumit.`,
+      zerotwo:`Oh? "${clip}" — berani juga kau~`
+    };
+    reply=e[k]||`...Kenapa bilang begitu?`;
+  }
+  // goodbye
+  else if(/^(bye|dadah|pulang|keluar|sampai jumpa|daah|goodbye)/.test(low)||/aku (pulang|pergi|tidur)/.test(low)){
+    const e={
+      mahiru:'Hati-hati. Pintunya kubuka sebentar.',
+      alya:'Ya. Pergi.',
+      marin:'Byee~ mampir lagi ya!',
+      kaguya:'Silakan.',
+      chizuru:'Sampai jumpa. Hati-hati.',
+      taiga:'Yah, pergi saja. Jangan lama-lama hilang.',
+      rin:'Pergi. Jangan bikin masalah.',
+      frieren:'Sampai jumpa. Mungkin nanti.',
+      zerotwo:'Jangan hilang terlalu lama~'
+    };
+    reply=e[k]||'Dadah.';
+  }
+  // yes/no questions & general questions — answer using user's content
+  else if(/\?|apa|kenapa|mengapa|gimana|bagaimana|kapan|dimana|di mana|siapa|berapa|boleh|bisakah|apakah/.test(low)){
+    const starters={
+      mahiru:[`Hmm, soal "${clip}"...`,`Tentang itu —`],
+      alya:[`"${clip}"? Hmph.`,`Kenapa tanya itu?`],
+      marin:[`Ohh soal "${key||clip}"!`,`Wah, pertanyaan bagus~`],
+      kaguya:[`"${clip}" — pertanyaan yang layak.`,`Mari kita urai.`],
+      chizuru:[`Baik, soal "${clip}"...`,`Saya pikir begini.`],
+      taiga:[`Hah? "${clip}"?`,`Jangan tanya hal ribet.`],
+      rin:[`"${clip}"? Dengarkan.`,`Jawaban singkat:`],
+      frieren:[`Hmm... "${key||clip}".`,`Pertanyaan itu...`],
+      zerotwo:[`Hee, "${clip}"?`,`Menarik. Jadi—`]
+    };
+    const ends={
+      mahiru:['menurutku jangan dipaksakan.','bisa dicoba pelan-pelan.','aku bisa bantu kalau perlu.'],
+      alya:['jawabannya jelas, kan?','jangan terlalu memikirkannya.','...tersarah padamu.'],
+      marin:['ayo coba aja!','aku juga penasaran sih~','gas, jangan ragu!'],
+      kaguya:['pertimbangkan risikonya.','jangan bergerak tanpa rencana.','itu tergantung lawannya.'],
+      chizuru:['lebih aman ambil langkah kecil dulu.','sesuaikan dengan kapasitasmu.','boleh, asal tetap profesional.'],
+      taiga:['ya terserah kau saja!','jangan bilang aku tidak memperingatkan.','...boleh sih.'],
+      rin:['jangan setengah-setengah.','hitung dulu kemampuannya.','itu masuk akal.'],
+      frieren:['waktu akan memberi jawaban.','aku pernah melihat yang serupa... kurasa.','tidak perlu terburu-buru memutuskan.'],
+      zerotwo:['yang penting berani~','ikut saja instingmu.','seru, kan?']
+    };
+    reply=pick(starters[k]||['Hmm.'])+' '+pick(ends[k]||['begitu.']);
+  }
+  // statements — reflect content back in character
+  else {
+    const reflect={
+      mahiru:[
+        `Jadi ${key?`soal ${key}`:'begitu'}... oke, aku catat.`,
+        `"${clip}" — mm, aku paham. Mau dibantu?`,
+        `Kedengarannya penting. Cerita pelan saja.`
+      ],
+      alya:[
+        `"${clip}"? ...Baiklah.`,
+        `Hmph. ${key?`Soal ${key}, `:''}jangan harap aku antusias.`,
+        `Aku dengar. Cukup.`
+      ],
+      marin:[
+        `Wah, "${clip}" keren juga!`,
+        `${key?`Soal ${key} — `:''}aku ikut penasaran~`,
+        `Lanjut, lanjut! Aku dengerin!`
+      ],
+      kaguya:[
+        `"${clip}". Informasi diterima.`,
+        `${key?`Tentang ${key}: `:''}jangan ge brobahan.`,
+        `Hmm. Menarik... sedikit.`
+      ],
+      chizuru:[
+        `Saya mengerti: "${clip}".`,
+        `${key?`Soal ${key}, `:''}boleh dijelaskan lebih rinci?`,
+        `Baik. Saya simak.`
+      ],
+      taiga:[
+        `"${clip}"? Hmph.`,
+        `${key?`Jangan cuma omong ${key}. `:''}Lakukan saja kalau berani.`,
+        `Iya, iya. Aku dengar.`
+      ],
+      rin:[
+        `"${clip}". Masuk akal.`,
+        `${key?`Fokus pada ${key}. `:''}Jangan melebar.`,
+        `Hmm. Lanjut.`
+      ],
+      frieren:[
+        `"${clip}"... begitu.`,
+        `${key?`Kenangan soal ${key} `:'Hal seperti itu '}sering kulupa, tapi terasa penting.`,
+        `Aku mendengarkan. Waktu kita panjang.`
+      ],
+      zerotwo:[
+        `Hee~ "${clip}"`,
+        `${key?`${key}, ya? `:''}Seru juga.`,
+        `Terus. Jangan berhenti di situ~`
+      ]
+    };
+    reply=pick(reflect[k]||[`"${clip}" — oke.`]);
+  }
+
+  reply=wrap(reply);
   setTimeout(()=>{
     addChat(c.name, reply, 'char');
     speak(reply, k);
-  }, 600+Math.random()*800);
+  }, 450+Math.random()*650);
 }
 function sendChat(){
   const inp=$('#chatIn'); if(!inp) return;
@@ -1144,7 +1365,10 @@ function sendChat(){
   addChat(uname,t,'me');
   const play=t.match(/^\/play\s+(.+)/i);
   if(play){ playYt(play[1]); return; }
-  if(/^\/stop/i.test(t)){ stopYt(); toast('Musik dihentikan'); return; }
+  if(/^\/stop/i.test(t)){ stopYt(); return; }
+  if(/^\/next/i.test(t)){ ytNext(); return; }
+  if(/^\/pause/i.test(t)){ ytAction('pause'); return; }
+  if(/^\/resume|^\/unpause/i.test(t)){ ytAction('play'); return; }
   if(/^\/clear/i.test(t)){
     const log=$('#chatlog'); if(log) log.innerHTML='';
     if(current){ chats[current]=[]; store.set('lv:chats',chats); }
@@ -1213,7 +1437,7 @@ const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 let voiceBusy=false, lastSpeechAt=0, autoListen=true;
 function showCap(fin,int){
   if(micOff||deaf) return;
-  const el=$('#capText'); if(el) el.innerHTML=caps.map(t=>`<p>${esc(t)}</p>`).join('')+(int?`<p class="int">${esc(int)}</p>`:'')||'<p class="ph0">Bicara saja — teks muncul di sini, karakter menjawab setelah kamu selesai</p>';
+  const el=$('#capText'); if(el) el.innerHTML=caps.map(t=>`<p>${esc(t)}</p>`).join('')+(int?`<p class="int">${esc(int)}</p>`:'')||'';
 }
 function onFinalSpeech(text){
   text=(text||'').trim();
@@ -1226,7 +1450,6 @@ function onFinalSpeech(text){
   const uname=user.name||'Kamu';
   addChat(uname, text, 'me');
   voiceBusy=true;
-  const cs=$('#cst'); if(cs) cs.textContent='Memikirkan jawaban...';
   try{ if(rec) rec.stop(); }catch(e){}
   charReply(text);
   // voiceBusy dibuka lagi di speak() onend; fallback kalau TTS mati
@@ -1280,9 +1503,9 @@ function startListen(force){
 function toggleCap(){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR){ toast('Teks langsung belum didukung browser ini'); return; }
-  if(capOn && rec){ autoListen=false; stopRec(); capOn=false; paintCap(); toast('Mode dengar dimatikan'); return; }
+  if(capOn && rec){ autoListen=false; stopRec(); capOn=false; paintCap(); return; }
   autoListen=true;
-  if(startListen(true)) toast('Mode dengar aktif — bicara saja, karakter menjawab');
+  startListen(true);
 }
 function paintCap(){
   const c=$('#cap'); if(c) c.classList.toggle('hidden',!capOn);
@@ -1327,13 +1550,14 @@ document.addEventListener('click',e=>{
   if(q('[data-more]')){ const m=$('#vrMore'); if(m) m.classList.toggle('open'); return; }
   if(q('[data-chatsend]')) return sendChat();
   if(q('[data-ytstop]')) return stopYt();
+  const ya=q('[data-ytact]'); if(ya) return ytAction(ya.dataset.ytact, ya.dataset.rate);
   if(q('[data-leave]')) return leave();
   // close more menu when clicking elsewhere
   if(!q('.vr-more')){ const m=$('#vrMore'); if(m) m.classList.remove('open'); }
   const fv=q('[data-fav]'); if(fv) return toggleFav(fv.dataset.fav);
   const ft=q('[data-flt]'); if(ft){ flt=ft.dataset.flt; document.querySelectorAll('[data-flt]').forEach(b=>b.classList.toggle('on',b===ft)); return renderLobby(); }
-  const ph1=q('[data-photo]'); if(ph1){ pendK=ph1.dataset.photo; return $('#file').click(); }
-  const rp=q('[data-resetphoto]'); if(rp){ delete photos[rp.dataset.resetphoto]; store.set('lv:photos',photos); toast('Foto dikembalikan'); return refresh(); }
+  const ph1=q('[data-photo]'); if(ph1){ if(!isAdmin()){ toast('Hanya admin yang bisa ganti foto karakter'); return; } pendK=ph1.dataset.photo; return $('#file').click(); }
+  const rp=q('[data-resetphoto]'); if(rp){ if(!isAdmin()){ toast('Hanya admin'); return; } delete photos[rp.dataset.resetphoto]; store.set('lv:photos',photos); toast('Foto dikembalikan'); return refresh(); }
   const j=q('[data-join]'); if(j) return join(j.dataset.join,e);
   const c=q('[data-char]'); if(c) return openProfile(c.dataset.char,c.dataset.from);
 });
