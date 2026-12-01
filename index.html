@@ -324,6 +324,12 @@ body.no-glass .rail,body.no-glass .side,body.no-glass .top{backdrop-filter:none;
 .tip .act .btn{padding:8px 14px;font-size:12.5px}
 .offline{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:90;padding:8px 14px;border-radius:999px;background:rgba(240,97,109,.9);color:#fff;font-size:12.5px;font-weight:700;display:none}
 .offline.show{display:block}
+.login-card input{width:100%;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:12px;padding:12px 14px;color:var(--tx);font:inherit;outline:0;margin-top:8px}
+.login-card input:focus{border-color:rgba(233,201,143,.5)}
+.admin-badge{display:inline-block;padding:2px 8px;border-radius:999px;background:linear-gradient(135deg,#f6e7c4,#d9b56f);color:#17131f;font-size:10px;font-weight:800;margin-left:6px;vertical-align:middle}
+.edit-char textarea,.edit-char input{width:100%;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;padding:9px 11px;color:var(--tx);font:inherit;outline:0;margin-top:4px}
+.edit-char label{font-size:11.5px;color:var(--gold);font-weight:700;display:block;margin-top:10px}
+.edit-char textarea{min-height:72px;resize:vertical}
 .vt.char.speaking{box-shadow:0 0 0 2px var(--c1),0 0 50px -4px var(--c2)}
 .msg.sys{align-self:center;background:transparent;border:0;color:var(--tx3);font-size:12px;text-align:center;max-width:100%}
 .last-room{margin:0 10px 10px;padding:10px 12px;border-radius:14px;display:flex;align-items:center;gap:10px;cursor:pointer;text-align:left;width:calc(100% - 20px)}
@@ -395,6 +401,7 @@ body.no-glass .rail,body.no-glass .side,body.no-glass .top{backdrop-filter:none;
           <div class="t"><b>Kamu</b><span id="meSt">Mikrofon belum aktif</span></div>
           <button class="ib" data-mic id="mMic" aria-label="Mikrofon"><svg class="i"><use href="#mic"/></svg></button>
           <button class="ib" data-deaf id="mHead" aria-label="Headphone"><svg class="i"><use href="#head"/></svg></button>
+          <button class="ib" data-login aria-label="Akun"><svg class="i"><use href="#head"/></svg></button>
           <button class="ib" data-settings aria-label="Pengaturan"><svg class="i"><use href="#gear"/></svg></button>
         </div>
       </div>
@@ -463,7 +470,16 @@ let settings = Object.assign({}, DEF_SET, store.get('lv:settings',{}));
 let user = store.get('lv:user',{name:'Kamu', photo:null});
 let chats = store.get('lv:chats',{}); // {roomId: [{who,text,type,t}]}
 let lastRoom = store.get('lv:lastRoom', null);
-const APP_VER = '1.2.0';
+let session = store.get('lv:session',{logged:false, admin:false, username:''});
+const charOverrides = store.get('lv:charOverrides',{}); // admin edits
+const APP_VER = '1.3.0';
+// apply admin overrides onto chars
+(function applyOverrides(){
+  Object.keys(charOverrides).forEach(k=>{
+    if(chars[k] && charOverrides[k]) Object.assign(chars[k], charOverrides[k]);
+  });
+})();
+function isAdmin(){ return !!(session&&session.admin); }
 function applySettings(){
   const b=document.body;
   b.classList.remove('glass-low','glass-med','glass-high','no-aurora','bg-solid','bg-soft','compact','voice-stack','font-lg','reduce-motion','no-glass');
@@ -478,7 +494,7 @@ function applySettings(){
   if(settings.font==='lg') b.classList.add('font-lg');
   if(settings.reduceMotion) b.classList.add('reduce-motion');
   store.set('lv:settings',settings);
-  const un=$('.me-row .t b'); if(un) un.textContent=user.name||'Kamu';
+  const un=$('.me-row .t b'); if(un) un.innerHTML=(user.name||'Kamu')+(isAdmin()?' <span class="admin-badge">ADMIN</span>':'');
   const ua=$('.me-row .av'); if(ua){ ua.innerHTML=(user.name||'Kamu').slice(0,2).toUpperCase(); if(user.photo){ const im=document.createElement('img'); im.src=user.photo; im.alt=''; ua.appendChild(im);} }
   paintLastRoom();
 }
@@ -578,7 +594,6 @@ function setSetting(key,val){
   else settings[key]=val;
   applySettings();
   if(key==='density') renderLobby();
-  // update toggles & segments in place (live, no full rebuild flicker)
   const ov=$('#ov');
   if(ov && ov.classList.contains('show')){
     ov.querySelectorAll('[data-set]').forEach(b=>{
@@ -591,10 +606,124 @@ function setSetting(key,val){
         b.classList.toggle('on', String(settings[k])===String(v));
       }
     });
-    // refresh the sample card glass look by re-injecting a tiny force
     const sample=ov.querySelector('.pc');
     if(sample){ sample.style.display='none'; sample.offsetHeight; sample.style.display=''; }
   }
+}
+
+/* ---------- login & admin ---------- */
+function openLogin(){
+  openK=null;
+  const ov=$('#ov');
+  if(session.logged){
+    ov.innerHTML=`<div class="card login-card" style="--c1:#e9c98f;--c2:#b89b5e">
+      <div class="mh" style="height:90px;background:linear-gradient(135deg,#1a1c28,#12141d)"><div class="ph" style="--c1:#e9c98f;--c2:#b89b5e"><b>${(session.username||'A').slice(0,2).toUpperCase()}</b></div>
+        <button class="x" data-close aria-label="Tutup">${ic('x')}</button></div>
+      <div class="cbody" style="margin-top:-24px">
+        <h2>${esc(session.username||'User')}${session.admin?'<span class="admin-badge">ADMIN</span>':''}</h2>
+        <div class="jp">${session.admin?'Akses penuh: edit karakter, data, tampilan':'Akun tamu (pajangan) — masukkan kode admin untuk akses penuh'}</div>
+        ${session.admin?`<div class="set-sec" style="margin-top:14px"><h4>Panel Admin</h4>
+          <div class="set-row"><div><label>Edit karakter AI</label><small>Nama, bio, topik, tags, suara</small></div>
+            <button class="btn ghost" data-adminchars style="padding:8px 12px;font-size:12px">Kelola</button></div>
+          <div class="set-row"><div><label>Reset override karakter</label></div>
+            <button class="btn ghost" data-adminresetchars style="padding:8px 12px;font-size:12px">Reset</button></div>
+        </div>`:''}
+        <div class="act" style="margin-top:16px"><button class="btn ghost" data-logout>Keluar</button><button class="btn" data-close>Tutup</button></div>
+      </div></div>`;
+  } else {
+    ov.innerHTML=`<div class="card login-card" style="--c1:#e9c98f;--c2:#b89b5e">
+      <div class="mh" style="height:90px;background:linear-gradient(135deg,#1a1c28,#12141d)"><div class="ph" style="--c1:#e9c98f;--c2:#b89b5e"><b>✉</b></div>
+        <button class="x" data-close aria-label="Tutup">${ic('x')}</button></div>
+      <div class="cbody" style="margin-top:-24px">
+        <h2>Masuk</h2>
+        <div class="jp">Login pajangan. Ketik kode rahasia di kolom sandi untuk jadi admin.</div>
+        <label style="display:block;margin-top:14px;font-size:12px;color:var(--gold);font-weight:700">Nama</label>
+        <input id="loginUser" type="text" placeholder="Nama tampilan" maxlength="24" value="${(user.name&&user.name!=='Kamu')?esc(user.name):''}">
+        <label style="display:block;margin-top:12px;font-size:12px;color:var(--gold);font-weight:700">Sandi / kode</label>
+        <input id="loginPass" type="password" placeholder="Opsional — atau kode admin" maxlength="40">
+        <p style="font-size:11.5px;color:var(--tx3);margin-top:10px;line-height:1.45">Tanpa kode: akun biasa. Dengan kode admin: bisa edit info karakter AI.</p>
+        <div class="act" style="margin-top:16px"><button class="btn ghost" data-close>Batal</button><button class="btn" data-dologin>Masuk</button></div>
+      </div></div>`;
+  }
+  ov.classList.add('show');
+  const pu=$('#loginPass'); if(pu) pu.addEventListener('keydown',e=>{ if(e.key==='Enter') doLogin(); });
+}
+function doLogin(){
+  const name=($('#loginUser')?.value||'').trim().slice(0,24)||'Tamu';
+  const pass=($('#loginPass')?.value||'').trim();
+  const admin = pass.toLowerCase()==='admin ganteng';
+  session={logged:true, admin, username:name};
+  store.set('lv:session',session);
+  if(name && name!=='Tamu'){ user.name=name; store.set('lv:user',user); }
+  applySettings();
+  toast(admin?'Login admin berhasil 👑':'Masuk sebagai '+name);
+  openLogin(); // show account panel
+}
+function doLogout(){
+  session={logged:false, admin:false, username:''};
+  store.set('lv:session',session);
+  toast('Berhasil keluar');
+  closeProfile();
+}
+function openAdminChars(){
+  if(!isAdmin()) return toast('Hanya admin');
+  const ov=$('#ov');
+  const keys=Object.keys(chars);
+  ov.innerHTML=`<div class="card" style="--c1:#e9c98f;--c2:#b89b5e;max-height:94vh">
+    <div class="mh" style="height:80px;background:linear-gradient(135deg,#1a1c28,#12141d)"><div class="ph" style="--c1:#e9c98f;--c2:#b89b5e"><b>AI</b></div>
+      <button class="x" data-close>${ic('x')}</button></div>
+    <div class="cbody" style="margin-top:-20px">
+      <h2>Kelola Karakter</h2>
+      <div class="jp">Pilih karakter lalu edit. Perubahan tersimpan di perangkat.</div>
+      <div class="set-sec" style="margin-top:12px">
+        ${keys.map(k=>`<button class="ch" style="width:100%;margin-bottom:4px" data-editchar="${k}">${av(k,32)}<span class="t"><b>${chars[k].name}</b><small>${rooms.find(r=>r.members[0]===k)?.name||k}</small></span></button>`).join('')}
+      </div>
+      <div class="act"><button class="btn ghost" data-login>Kembali</button><button class="btn" data-close>Tutup</button></div>
+    </div></div>`;
+  ov.classList.add('show');
+}
+function openEditChar(k){
+  if(!isAdmin()||!chars[k]) return;
+  const c=chars[k];
+  const ov=$('#ov');
+  ov.innerHTML=`<div class="card edit-char" style="${col(k)};max-height:94vh">
+    <div class="mh" style="height:120px">${ph(k)}<button class="x" data-close>${ic('x')}</button></div>
+    <div class="cbody" style="margin-top:-28px">
+      <h2>Edit ${esc(c.name)}</h2>
+      <label>Nama</label><input id="ecName" value="${esc(c.name)}">
+      <label>Nama Jepang</label><input id="ecJp" value="${esc(c.jp||'')}">
+      <label>Anime</label><input id="ecAnime" value="${esc(c.anime||'')}">
+      <label>Usia</label><input id="ecAge" value="${esc(c.age||'')}">
+      <label>Peran</label><input id="ecRole" value="${esc(c.role||'')}">
+      <label>Gaya suara</label><input id="ecVoice" value="${esc(c.voice||'')}">
+      <label>Tags (pisah koma)</label><input id="ecTags" value="${esc((c.tags||[]).join(', '))}">
+      <label>Topik</label><input id="ecTopics" value="${esc(c.topics||'')}">
+      <label>Bio</label><textarea id="ecBio">${esc(c.bio||'')}</textarea>
+      <div class="act" style="margin-top:16px"><button class="btn ghost" data-adminchars>Kembali</button><button class="btn" data-savechar="${k}">Simpan</button></div>
+    </div></div>`;
+  ov.classList.add('show');
+}
+function saveChar(k){
+  if(!isAdmin()||!chars[k]) return;
+  const get=id=>(document.getElementById(id)?.value||'').trim();
+  const patch={
+    name: get('ecName')||chars[k].name,
+    jp: get('ecJp'),
+    anime: get('ecAnime'),
+    age: get('ecAge'),
+    role: get('ecRole'),
+    voice: get('ecVoice'),
+    tags: get('ecTags').split(',').map(s=>s.trim()).filter(Boolean),
+    topics: get('ecTopics'),
+    bio: get('ecBio')
+  };
+  Object.assign(chars[k], patch);
+  charOverrides[k]=Object.assign({}, charOverrides[k]||{}, patch);
+  store.set('lv:charOverrides', charOverrides);
+  // update room display name if needed stays same
+  toast('Karakter '+chars[k].name+' disimpan');
+  renderLobby(); renderSide();
+  openEditChar(k);
 }
 const ERR = k=>photos[k]?'':`if(!this.dataset.t){this.dataset.t=1;this.src='img/${k}.png'}else{this.remove()}`;
 const src = k=>photos[k]||`img/${k}.jpg`;
@@ -732,11 +861,18 @@ function paintMic(){
   }
 }
 async function toggleMic(){
-  if(!stream){ await startMic(); return; }
+  if(!stream){ await startMic(); if(stream&&current){ autoListen=true; startListen(false); } return; }
   micOff=!micOff; if(!micOff && deaf) deaf=false;
   applyTrack(); setMic(micOff||deaf?'muted':'on');
+  if(micOff||deaf){ stopRec(); }
+  else if(current){ autoListen=true; startListen(false); }
 }
-function toggleDeaf(){ deaf=!deaf; applyTrack(); if(stream) setMic(micOff||deaf?'muted':'on'); else paintMic(); }
+function toggleDeaf(){
+  deaf=!deaf; applyTrack();
+  if(stream) setMic(micOff||deaf?'muted':'on'); else paintMic();
+  if(deaf||micOff) stopRec();
+  else if(current){ autoListen=true; startListen(false); }
+}
 
 /* ---------- masuk / keluar ruangan ---------- */
 function join(id,ev){
@@ -803,17 +939,19 @@ function enterRoom(r){
     if(sec%10===0){ store.set('lv:stats',stats); paintStat(); } },1000);
   if(navigator.vibrate) navigator.vibrate(20);
   if(mobile()){ const cb=$('#chatbox'); if(cb) cb.classList.add('collapsed'); }
-  // restore chat history
   const hist=(chats[r.id]||[]).slice(-30);
   if(hist.length){
     hist.forEach(m=>addChat(m.who,m.text,m.type,true));
     addChat('','— riwayat sebelumnya —','sys',true);
   }
+  voiceBusy=false; autoListen=true;
+  // auto dengar setelah mic siap
+  setTimeout(()=>{ if(current&&!micOff) startListen(false); }, 500);
   setTimeout(()=>{
-    const greet=`Halo! Aku ${c.name}. Ketik pesan, /play link YouTube, atau /clear.`;
+    const greet=`Halo! Aku ${c.name}. Bicara saja atau ketik pesan — aku jawab lewat suara.`;
     addChat(c.name,greet,'char');
     speak(greet,k);
-  },700);
+  },900);
 }
 function leave(){
   closeSide();
@@ -837,7 +975,7 @@ function leave(){
   }
   setTimeout(()=>{
     current=null; clearInterval(ti); store.set('lv:stats',stats); paintStat();
-    stopMic(); stopAmb(); stopRec(); capOn=false; stopYt();
+    autoListen=false; voiceBusy=false; stopMic(); stopAmb(); stopRec(); capOn=false; stopYt();
     try{ if(window.speechSynthesis) speechSynthesis.cancel(); }catch(e){}
     paintLastRoom();
     $('#voice').classList.add('hidden'); $('#voice').innerHTML='';
@@ -929,15 +1067,27 @@ function playYt(url){
   }
 }
 function speak(text,k){
-  if(!settings.tts || !window.speechSynthesis) return;
+  if(!settings.tts || !window.speechSynthesis){
+    voiceBusy=false;
+    if(autoListen&&current&&!micOff&&!deaf) setTimeout(()=>startListen(false),400);
+    return;
+  }
   try{
     speechSynthesis.cancel();
     const u=new SpeechSynthesisUtterance(text);
     u.lang='id-ID'; u.rate=Math.max(.75, Math.min(1.25, settings.ttsRate||1)); u.pitch=1.05;
     const tile=$('#charTile'); if(tile) tile.classList.add('speaking');
-    u.onend=u.onerror=()=>{ if(tile) tile.classList.remove('speaking'); };
+    const cs=$('#cst'); if(cs) cs.textContent='Sedang bicara...';
+    voiceBusy=true;
+    try{ if(rec) rec.stop(); }catch(e){}
+    u.onend=u.onerror=()=>{
+      if(tile) tile.classList.remove('speaking');
+      voiceBusy=false;
+      if(cs) cs.textContent='Siap ngobrol';
+      if(autoListen&&current&&!micOff&&!deaf) setTimeout(()=>startListen(false),350);
+    };
     speechSynthesis.speak(u);
-  }catch(e){}
+  }catch(e){ voiceBusy=false; }
 }
 function persistChat(roomId, who, text, type){
   if(!settings.saveChat || !roomId) return;
@@ -1058,24 +1208,81 @@ function paintAmb(){
   const a=$('#vAmb'); if(a) a.classList.toggle('sel',amb.type!=='off');
 }
 
-/* teks langsung dari suara (Web Speech) */
+/* teks langsung + voice conversation (Web Speech — 100% gratis) */
 const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+let voiceBusy=false, lastSpeechAt=0, autoListen=true;
 function showCap(fin,int){
   if(micOff||deaf) return;
-  if(fin){ caps.push(fin.trim()); caps=caps.slice(-3); if(window.onUserSpeech){try{window.onUserSpeech(fin.trim())}catch(e){}} }
-  const el=$('#capText'); if(el) el.innerHTML=caps.map(t=>`<p>${esc(t)}</p>`).join('')+(int?`<p class="int">${esc(int)}</p>`:'')||'<p class="ph0">Mulai bicara, teksnya muncul di sini</p>';
+  const el=$('#capText'); if(el) el.innerHTML=caps.map(t=>`<p>${esc(t)}</p>`).join('')+(int?`<p class="int">${esc(int)}</p>`:'')||'<p class="ph0">Bicara saja — teks muncul di sini, karakter menjawab setelah kamu selesai</p>';
 }
-function stopRec(){ if(rec){ rec.onend=null; try{rec.stop()}catch(e){} rec=null; } }
+function onFinalSpeech(text){
+  text=(text||'').trim();
+  if(!text || text.length<2) return;
+  if(voiceBusy) return;
+  if(Date.now()-lastSpeechAt<1200) return; // debounce
+  lastSpeechAt=Date.now();
+  caps.push(text); caps=caps.slice(-4);
+  showCap('','');
+  const uname=user.name||'Kamu';
+  addChat(uname, text, 'me');
+  voiceBusy=true;
+  const cs=$('#cst'); if(cs) cs.textContent='Memikirkan jawaban...';
+  try{ if(rec) rec.stop(); }catch(e){}
+  charReply(text);
+  // voiceBusy dibuka lagi di speak() onend; fallback kalau TTS mati
+  setTimeout(()=>{ if(voiceBusy){ voiceBusy=false; if(autoListen&&current&&!micOff&&!deaf) startListen(false); } }, 8000);
+}
+function stopRec(){ if(rec){ try{rec.onend=null;rec.onresult=null;rec.onerror=null;rec.stop()}catch(e){} rec=null; } }
+function startListen(force){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){ if(force) toast('Browser ini belum mendukung pengenalan suara (Chrome/Edge disarankan)'); return false; }
+  if(micOff||deaf||!current) return false;
+  if(rec) return true;
+  try{
+    rec=new SR();
+    rec.lang='id-ID';
+    rec.continuous=true;
+    rec.interimResults=true;
+    rec.maxAlternatives=1;
+    rec.onresult=e=>{
+      if(micOff||deaf||voiceBusy) return;
+      let fin='', interim='';
+      for(let i=e.resultIndex;i<e.results.length;i++){
+        const x=e.results[i][0].transcript;
+        if(e.results[i].isFinal) fin+=x; else interim+=x;
+      }
+      if(interim) showCap('', interim);
+      if(fin) onFinalSpeech(fin);
+    };
+    rec.onend=()=>{
+      rec=null;
+      // auto-restart if still in room and listening
+      if(autoListen&&current&&!micOff&&!deaf&&!voiceBusy){
+        setTimeout(()=>{ try{ startListen(false); }catch(e){} }, 280);
+      }
+    };
+    rec.onerror=ev=>{
+      const err=ev.error||'';
+      if(err==='not-allowed'||err==='service-not-allowed'){
+        autoListen=false; capOn=false; paintCap(); stopRec();
+        toast('Izin mikrofon dibutuhkan untuk dengar & jawab otomatis');
+      } else if(err==='no-speech'||err==='aborted'){
+        // normal — will restart on onend
+      } else if(err==='network'){
+        toast('Pengenalan suara butuh koneksi internet (gratis dari Google/browser)');
+      }
+    };
+    rec.start();
+    capOn=true; paintCap();
+    return true;
+  }catch(e){ rec=null; return false; }
+}
 function toggleCap(){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR){ toast('Teks langsung belum didukung browser ini'); return; }
-  capOn=!capOn; paintCap();
-  if(!capOn){ stopRec(); return; }
-  rec=new SR(); rec.lang='id-ID'; rec.continuous=true; rec.interimResults=true;
-  rec.onresult=e=>{let f='',i2='';for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i][0].transcript; if(e.results[i].isFinal) f+=x; else i2+=x;} showCap(f,i2)};
-  rec.onend=()=>{ if(capOn&&current){try{rec.start()}catch(e){}} };
-  rec.onerror=ev=>{ if(ev.error==='not-allowed'||ev.error==='service-not-allowed'){capOn=false;paintCap();stopRec();toast('Izin mikrofon dibutuhkan untuk teks langsung')} };
-  try{rec.start()}catch(e){}
+  if(capOn && rec){ autoListen=false; stopRec(); capOn=false; paintCap(); toast('Mode dengar dimatikan'); return; }
+  autoListen=true;
+  if(startListen(true)) toast('Mode dengar aktif — bicara saja, karakter menjawab');
 }
 function paintCap(){
   const c=$('#cap'); if(c) c.classList.toggle('hidden',!capOn);
@@ -1089,6 +1296,18 @@ document.addEventListener('click',e=>{
   if(q('[data-close]')||t===$('#ov')) return closeProfile();
   if(q('[data-side]')) return toggleSide();
   if(q('[data-settings]')) return openSettings();
+  if(q('[data-login]')) return openLogin();
+  if(q('[data-dologin]')) return doLogin();
+  if(q('[data-logout]')) return doLogout();
+  if(q('[data-adminchars]')) return openAdminChars();
+  if(q('[data-adminresetchars]')){
+    Object.keys(charOverrides).forEach(k=>delete charOverrides[k]);
+    store.set('lv:charOverrides',{});
+    toast('Override karakter dihapus — refresh untuk data default penuh');
+    return;
+  }
+  const ec=q('[data-editchar]'); if(ec) return openEditChar(ec.dataset.editchar);
+  const sc=q('[data-savechar]'); if(sc) return saveChar(sc.dataset.savechar);
   if(q('[data-resetset]')){ settings=Object.assign({},DEF_SET); applySettings(); openSettings(); toast('Pengaturan dikembalikan'); return; }
   if(q('[data-share]')) return shareRoom();
   if(q('[data-clearchat]')){ chats={}; store.set('lv:chats',chats); toast('Riwayat chat dihapus'); return; }
