@@ -342,6 +342,8 @@ body.no-glass .rail,body.no-glass .side,body.no-glass .top{backdrop-filter:none;
 .last-room{margin:0 10px 10px;padding:10px 12px;border-radius:14px;display:flex;align-items:center;gap:10px;cursor:pointer;text-align:left;width:calc(100% - 20px)}
 .last-room:hover{background:rgba(255,255,255,.06)}
 .last-room .t{flex:1;min-width:0}.last-room b{display:block;font-size:13px}.last-room small{color:var(--tx3);font-size:11.5px}
+.vt.char.talk{box-shadow:inset 0 1.5px 0 rgba(255,255,255,.35),0 0 0 calc(2px + var(--lv,0)*7px) rgba(70,214,160,calc(var(--lv,0)*.95)),0 0 calc(var(--lv,0)*60px) rgba(70,214,160,calc(var(--lv,0)*.45))}
+.vt.char .lvl{left:0;right:0;justify-content:center;z-index:3}
 @media (max-width:860px){
   .side{padding-top:env(safe-area-inset-top,0px)}
   .vr-bar .cb{width:42px;height:42px}
@@ -471,6 +473,74 @@ const rooms = [
   {id:"zerotwo",name:"Kokpit Zero Two",icon:"bolt",desc:"Ngobrol bebas dengan Zero Two di dalam kokpit.",members:["zerotwo"]}
 ];
 const $ = s=>document.querySelector(s);
+
+/* =====================================================================
+   DEMO OBROLAN (animasi giliran bicara) — tanpa suara
+   - enabled : false  -> matikan demo, balik ke mode mic asli
+   - turns   : urutan giliran. who 'char' = karakter hijau, 'you' = kamu hijau
+   - ms      : lama giliran (milidetik)
+   - audio   : kosong = tanpa suara. Isi path file kalau mau ada suara,
+               contoh 'audio/{char}-1.mp3'  ({char} otomatis jadi id karakter,
+               mis. mahiru, alya, marin). Kalau ms diisi 0 dan audio ada,
+               giliran berakhir otomatis saat audio selesai.
+   ===================================================================== */
+const DEMO = {
+  enabled: true,
+  loop: true,
+  startDelay: 1400,   // jeda sebelum giliran pertama
+  gap: 450,           // jeda sunyi antar giliran
+  turns: [
+    {who:'char', ms:3600, audio:''},
+    {who:'you',  ms:2800, audio:''},
+    {who:'char', ms:4200, audio:''},
+    {who:'you',  ms:2200, audio:''},
+    {who:'char', ms:3000, audio:''},
+    {who:'you',  ms:3600, audio:''}
+  ]
+};
+let demoOn=false, demoT=0, demoRaf=0, demoWho=null, demoAudio=null, demoTarget=0, demoNext=0, lvC=0, lvY=0;
+function demoStatus(){
+  const cs=$('#cst'), ms=$('#mst'), muted=micOff||deaf;
+  if(cs) cs.textContent = demoWho==='char' ? 'Sedang berbicara' : demoWho==='you' ? 'Mendengarkan' : '';
+  if(ms) ms.textContent = demoWho==='you' ? (muted?MSG.muted:'Sedang berbicara') : demoWho==='char' ? 'Mendengarkan' : '';
+}
+function demoFrame(ts){
+  if(!demoOn) return;
+  if(ts>demoNext){ demoNext=ts+70+Math.random()*90; demoTarget=.4+Math.random()*.6; }
+  const tc = demoWho==='char' ? demoTarget : 0;
+  const ty = (demoWho==='you' && !(micOff||deaf)) ? demoTarget : 0;
+  lvC += (tc-lvC)*.28; lvY += (ty-lvY)*.28;
+  const ch=$('#charTile'), yo=$('#youTile');
+  if(ch){ ch.classList.add('talk'); ch.style.setProperty('--lv',lvC.toFixed(3)); }
+  if(yo) yo.style.setProperty('--lv',lvY.toFixed(3));
+  demoRaf=requestAnimationFrame(demoFrame);
+}
+function demoStopAudio(){ if(demoAudio){ try{demoAudio.pause()}catch(e){} demoAudio=null; } }
+function demoStep(i){
+  if(!demoOn||!current) return;
+  const turns=DEMO.turns||[];
+  if(!turns.length) return;
+  if(i>=turns.length){ if(!DEMO.loop){ demoWho=null; demoStatus(); return; } i=0; }
+  const t=turns[i], k=rooms.find(r=>r.id===current).members[0];
+  let done=false;
+  const end=()=>{ if(done) return; done=true; clearTimeout(demoT); demoStopAudio(); demoWho=null; demoStatus();
+    demoT=setTimeout(()=>demoStep(i+1), DEMO.gap); };
+  demoWho=t.who; demoStatus(); demoStopAudio();
+  if(t.audio){
+    try{ const a=new Audio(String(t.audio).replace('{char}',k)); demoAudio=a; a.play().catch(()=>{});
+      if(!t.ms) a.addEventListener('ended',end); }catch(e){}
+  }
+  demoT=setTimeout(end, t.ms || 30000);
+}
+function startDemo(){
+  stopDemo();
+  demoOn=true; demoWho=null; lvC=lvY=0;
+  demoRaf=requestAnimationFrame(demoFrame);
+  demoT=setTimeout(()=>demoStep(0), DEMO.startDelay);
+}
+function stopDemo(){
+  demoOn=false; clearTimeout(demoT); cancelAnimationFrame(demoRaf); demoStopAudio(); demoWho=null;
+}
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
 let favs=store.get('lv:favs',[]), stats=store.get('lv:stats',{}), photos=store.get('lv:photos',{}), streak=1;
 const DEF_SET = {glass:'high', liquid:true, aurora:true, bg:'aurora', density:'normal', voice:'side', followTheme:true, reduceMotion:false, font:'md', tts:true, ttsRate:1, saveChat:true};
@@ -841,9 +911,11 @@ function loop(){
     for(let i=0;i<buf.length;i++){const v=(buf[i]-128)/128; sum+=v*v;}
     const target=(micOff||deaf)?0:Math.min(1,Math.sqrt(sum/buf.length)*5);
     lv += (target-lv)*.35;
+    if(!DEMO.enabled){
     const y=$('#youTile'); if(y) y.style.setProperty('--lv',lv.toFixed(3));
     const ch=$('#charTile'); if(ch) ch.classList.toggle('listen',lv>.18);
     const cs=$('#cst'); if(cs && !voiceBusy) cs.textContent = lv>.18?'...':'';
+    }
     raf=requestAnimationFrame(tick);
   }; tick();
 }
@@ -856,11 +928,11 @@ function paintMic(){
   [h,vh].forEach(b=>{ if(!b) return; b.innerHTML=ic(deaf?'headoff':'head'); b.classList.toggle('off',deaf); });
   const txt = micState==='on'&&muted?MSG.muted:MSG[micState];
   const me=$('#meSt'); if(me) me.textContent=txt;
-  const ms=$('#mst'); if(ms) ms.textContent=txt;
+  const ms=$('#mst'); if(ms && !demoOn) ms.textContent=txt;
   const yt=$('#youTile'); if(yt) yt.classList.toggle('mute',muted);
   const n=$('#notice'); if(n){
     const bad=['denied','nodev','unsupported'].includes(micState);
-    n.classList.toggle('hidden',!bad);
+    n.classList.toggle('hidden',!bad||DEMO.enabled);
     if(bad) n.querySelector('span').textContent = micState==='denied'
       ? (location.protocol==='file:'||location.protocol==='content:'
           ? 'Mikrofon tidak tersedia di mode lokal (file/content). Buka lewat localhost atau HTTPS, lalu izinkan mikrofon.'
@@ -891,7 +963,7 @@ function join(id,ev){
   en.style.cssText=`${col(k)};--x:${x}px;--y:${y}px`;
   $('#enAv').innerHTML=av(k,132); $('#enT').textContent=r.name; $('#enS').textContent='Menghubungkan ke ruangan...';
   en.classList.remove('out'); en.classList.add('on');
-  startMic();                       // browser akan meminta izin mikrofon
+  if(!DEMO.enabled) startMic();     // browser akan meminta izin mikrofon (nonaktif saat demo)
   setTimeout(()=>{
     enterRoom(r); $('#enS').textContent='Terhubung';
     en.classList.add('out');
@@ -910,7 +982,7 @@ function enterRoom(r){
     <div class="vr-bg"></div>
     <div class="vr-head"><span class="chip"><span class="dot"></span>${r.name}</span><span class="chip" id="tmr">00:00</span><button class="chip" data-share aria-label="Bagikan" style="cursor:pointer">${ic('compass')} Share</button></div>
     <div class="stage">
-      <div class="vt char" id="charTile" data-char="${k}" data-from="${r.id}" tabindex="0" aria-label="Profil ${c.name}">${ph(k)}<div class="vt-name"><b>${c.name}</b><span id="cst">Siap ngobrol</span></div></div>
+      <div class="vt char" id="charTile" data-char="${k}" data-from="${r.id}" tabindex="0" aria-label="Profil ${c.name}"><div class="lvl" aria-hidden="true"><i style="--k:.5"></i><i style="--k:.9"></i><i style="--k:1"></i><i style="--k:.7"></i><i style="--k:.4"></i></div>${ph(k)}<div class="vt-name"><b>${c.name}</b><span id="cst">Siap ngobrol</span></div></div>
       <div class="vt you" id="youTile"><div class="lvl" aria-hidden="true"><i style="--k:.5"></i><i style="--k:.9"></i><i style="--k:1"></i><i style="--k:.7"></i><i style="--k:.4"></i></div>${user.photo?`<div class="ph" style="--c1:#46d6a0;--c2:#2a9b7a"><b>${uini}</b><img src="${user.photo}" alt=""></div>`:`<div class="av" style="--s:96px">${uini}</div>`}<div class="vt-name"><b>${uname}</b><span id="mst"></span></div></div>
     </div>
     <div class="notice hidden" id="notice">${ic('micoff')}<span></span><button class="btn" data-retry>Coba lagi</button></div>
@@ -967,7 +1039,8 @@ function enterRoom(r){
   }
   voiceBusy=false; autoListen=true;
   // auto dengar setelah mic siap
-  setTimeout(()=>{ if(current&&!micOff) startListen(false); }, 500);
+  if(!DEMO.enabled) setTimeout(()=>{ if(current&&!micOff) startListen(false); }, 500);
+  if(DEMO.enabled) startDemo();
   setTimeout(()=>{
     const greets={
       mahiru:`Oh, datang juga. Mau bantu masak, atau cuma mampir?`,
@@ -988,6 +1061,7 @@ function enterRoom(r){
 function leave(){
   closeSide();
   if(!current) return;
+  stopDemo();
   const vr=$('.vr');
   if(vr){
     vr.classList.remove('in');
@@ -1139,7 +1213,7 @@ function ytAction(act, rate){
   else if(act==='stop') stopYt();
 }
 function speak(text,k){
-  if(!settings.tts || !window.speechSynthesis){
+  if(DEMO.enabled || !settings.tts || !window.speechSynthesis){
     voiceBusy=false;
     if(autoListen&&current&&!micOff&&!deaf) setTimeout(()=>startListen(false),400);
     return;
